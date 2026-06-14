@@ -1,0 +1,1 @@
+# camera-shot-setup
