@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camera Shot Setup — Prompt Manager PRO</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* ── Custom styles beyond Tailwind ─────────────────────────────────── */
+  :root {
+    --accent:  #f5a623;
+    --accent2: #e8621a;
+  }
+  body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .mono { font-family: ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace; }
+
+  /* ── Title flair ── */
+  .app-title {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    background: linear-gradient(110deg,
+      #f5a623 0%, #ffe066 18%, #ff6b35 38%, #f5a623 55%, #ffd23f 75%, #f5a623 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: titleShimmer 7s linear infinite;
+    text-shadow: 0 0 28px rgba(245,166,35,.25);
+  }
+  @keyframes titleShimmer {
+    to { background-position: -250% 0; }
+  }
+  .app-title-icon {
+    font-size: 22px;
+    color: #f5a623;
+    filter: drop-shadow(0 0 8px rgba(245,166,35,.55));
+    animation: iconPulse 3.2s ease-in-out infinite;
+  }
+  @keyframes iconPulse {
+    0%, 100% { filter: drop-shadow(0 0 6px rgba(245,166,35,.35)); transform: scale(1); }
+    50%      { filter: drop-shadow(0 0 14px rgba(245,166,35,.75)); transform: scale(1.06); }
+  }
+
+  /* Range slider styling (Tailwind doesn't cover thumbs) */
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 4px;
+    background: #2e2e38;
+    border-radius: 2px;
+    outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent);
+    border: 2.5px solid #0e0e10;
+    transition: transform .1s, box-shadow .1s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type=range]::-webkit-slider-thumb:active {
+    transform: scale(1.3);
+    box-shadow: 0 0 0 6px rgba(245,166,35,.15);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); border: 2.5px solid #0e0e10; cursor: pointer;
+  }
+
+  /* WASD key buttons */
+  .key-btn {
+    background: #222228;
+    border: 1px solid #2e2e38;
+    border-radius: 8px;
+    color: #e8e8f0;
+    font-weight: 700;
+    transition: all .12s;
+    user-select: none;
+  }
+  .key-btn:hover  { border-color: var(--accent); color: var(--accent); background: rgba(245,166,35,.08); }
+  .key-btn:active, .key-btn.pressed {
+    transform: scale(.92);
+    background: rgba(245,166,35,.18);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Preset cards */
+  .preset-card {
+    background: #1b1b21;
+    border: 1px solid #2e2e38;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .preset-card:hover { border-color: #6b6b80; background: #222228; transform: translateY(-1px); }
+  .preset-card.active {
+    border-color: var(--accent);
+    background: rgba(245,166,35,.10);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .preset-card.active .preset-name { color: var(--accent); }
+
+  /* Mode toggle */
+  .mode-btn { transition: all .15s; }
+  .mode-btn.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(245,166,35,.3);
+  }
+
+  /* Toast */
+  #toast {
+    transition: opacity .25s, transform .25s;
+    opacity: 0; pointer-events: none;
+    transform: translate(-50%, 8px);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Upload zone */
+  #upload-zone.dragover { border-color: #00e5a0; background: rgba(0,229,160,.06); }
+
+  /* Optics dropdowns */
+  .optic-select {
+    background: #1b1b21;
+    border: 1px solid #2e2e38;
+    border-radius: 8px;
+    color: #e8e8f0;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color .15s;
+    width: 100%;
+  }
+  .optic-select:hover  { border-color: #6b6b80; }
+  .optic-select:focus  { border-color: #f5a623; }
+  .optic-select option { background: #1b1b21; color: #e8e8f0; }
+
+  /* Anchor lock chips */
+  .anchor-chip {
+    display: flex; align-items: center; gap: 7px;
+    background: #1b1b21;
+    border: 1px solid #2e2e38;
+    border-radius: 8px;
+    padding: 8px 11px;
+    cursor: pointer;
+    transition: all .14s;
+    user-select: none;
+    font-size: 11.5px;
+    color: #9a9ab0;
+  }
+  .anchor-chip:hover { border-color: #6b6b80; color: #e8e8f0; }
+  .anchor-chip.on {
+    background: rgba(245,166,35,.12);
+    border-color: #f5a623;
+    color: #f5a623;
+    box-shadow: 0 0 0 1px rgba(245,166,35,.4);
+  }
+  .anchor-chip .chip-box {
+    width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0;
+    border: 1.5px solid #44445a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; transition: all .14s;
+  }
+  .anchor-chip.on .chip-box { background: #f5a623; border-color: #f5a623; color: #0e0e10; }
+
+  /* Orbit pivot buttons */
+  .pivot-btn {
+    background: #1b1b21;
+    border: 1px solid #2e2e38;
+    border-radius: 8px;
+    color: #9a9ab0;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    padding: 7px 6px;
+    cursor: pointer;
+    transition: all .14s;
+  }
+  .pivot-btn:hover { border-color: #6b6b80; color: #e8e8f0; }
+  .pivot-btn.on {
+    background: rgba(245,166,35,.12);
+    border-color: #f5a623;
+    color: #f5a623;
+    box-shadow: 0 0 0 1px rgba(245,166,35,.4);
+  }
+
+  /* Live 3D preview — the upload zone becomes the perspective stage */
+  #upload-zone {
+    perspective: 700px;
+    perspective-origin: 50% 50%;
+    overflow: hidden;
+  }
+  #ref-preview {
+    transform-style: preserve-3d;
+    transform-origin: center center;
+    will-change: transform;
+    transition: transform .06s linear;  /* tiny smoothing, stays glued to controls */
+    backface-visibility: visible;
+  }
+  /* Subtle stage glow once an image is loaded */
+  #upload-zone.has-image {
+    background:
+      radial-gradient(ellipse at 50% 60%, rgba(245,166,35,.05), transparent 70%),
+      #101014;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #16161c; }
+  ::-webkit-scrollbar-thumb { background: #2e2e38; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #44445a; }
+</style>
+</head>
+
+<body class="bg-[#0e0e10] text-[#e8e8f0] min-h-screen">
+
+<!-- ── HEADER ──────────────────────────────────────────────────────────── -->
+<header class="sticky top-0 z-20 flex items-center gap-3 px-5 py-3 bg-[#16161c] border-b border-[#2e2e38]">
+  <span class="app-title-icon">◉</span>
+  <h1 class="app-title">Camera <span class="mono font-bold">SHOT SETUP</span></h1>
+  <span class="mono text-[10px] text-[#6b6b80] bg-[#222228] border border-[#2e2e38] px-2.5 py-0.5 rounded-full">
+    Prompt Manager PRO · Testing Tool
+  </span>
+
+  <!-- Mode toggle -->
+  <div class="ml-auto flex bg-[#222228] border border-[#2e2e38] rounded-lg p-0.5">
+    <button id="mode-still" class="mode-btn active px-4 py-1.5 rounded-md text-xs font-semibold">
+      🖼 Still Mode
+    </button>
+    <button id="mode-video" class="mode-btn px-4 py-1.5 rounded-md text-xs font-semibold text-[#6b6b80]">
+      🎥 Video Mode
+    </button>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ─────────────────────────────────────────────────────── -->
+<main class="flex flex-col gap-4 p-4 max-w-[1500px] mx-auto w-full">
+
+  <!-- ════ TOP ROW: Reference Image + Camera Controls side by side ════ -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+    <!-- Reference Image -->
+    <section class="bg-[#16161c] border border-[#2e2e38] rounded-xl overflow-hidden flex flex-col">
+      <div class="mono text-[10px] uppercase tracking-widest text-[#6b6b80] px-4 py-2.5 border-b border-[#2e2e38]">
+        📷 Reference Image
+      </div>
+      <div id="upload-zone"
+           class="relative aspect-video w-auto flex flex-col items-center justify-center gap-2 cursor-pointer border-2 border-dashed border-transparent transition-colors hover:bg-[#1b1b21] m-3 rounded-lg"
+           title="16:9 stage — matches Grok Imagine output. Image responds live to camera moves">
+        <svg id="up-icon" class="opacity-30" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p id="up-text" class="text-xs text-[#6b6b80] text-center leading-relaxed">
+          <strong class="block text-[#e8e8f0]">Drop reference image here</strong>
+          or click to upload
+        </p>
+        <img id="ref-preview" class="hidden absolute inset-0 w-full h-full object-contain p-2 rounded-lg" alt="Reference">
+        <div id="focal-marker" class="hidden absolute z-10 w-7 h-7 -ml-3.5 -mt-3.5 pointer-events-none rounded-full border-2 border-[#f5a623] shadow-[0_0_10px_rgba(245,166,35,.6)]">
+          <div class="absolute inset-0 m-auto w-1 h-1 rounded-full bg-[#f5a623]"></div>
+        </div>
+      </div>
+      <input type="file" id="upload-input" accept="image/*" class="hidden">
+      <div class="flex gap-2 px-3 pb-3">
+        <button id="btn-upload" class="text-xs border border-[#2e2e38] rounded-md px-3 py-1.5 text-[#6b6b80] hover:text-[#e8e8f0] hover:border-[#6b6b80] transition-colors">
+          📁 Upload
+        </button>
+        <button id="btn-clear" class="text-xs border border-[#2e2e38] rounded-md px-3 py-1.5 text-[#6b6b80] hover:text-[#e8e8f0] hover:border-[#6b6b80] transition-colors">
+          🗑 Clear
+        </button>
+        <span class="mono text-[10px] text-[#44445a] ml-auto self-center">click image = zoom focus · &lt;IMAGE_0&gt;</span>
+      </div>
+    </section>
+
+    <!-- Camera Controls -->
+    <section class="bg-[#16161c] border border-[#2e2e38] rounded-xl overflow-hidden">
+      <div class="mono text-[10px] uppercase tracking-widest text-[#6b6b80] px-4 py-2.5 border-b border-[#2e2e38] flex items-center">
+        🎮 Camera Controls
+        <button id="btn-reset" class="ml-auto mono text-[10px] border border-[#ffffff22] rounded px-2.5 py-1 text-[#6b6b80] hover:text-[#f5a623] hover:border-[#f5a623] transition-colors">
+          ↺ Reset All
+        </button>
+      </div>
+
+      <div class="p-4 flex flex-col gap-5">
+
+        <!-- WASD + QE keypad -->
+        <div class="flex items-start justify-center gap-8">
+          <!-- WASD cluster -->
+          <div class="flex flex-col items-center gap-1">
+            <div class="grid grid-cols-3 gap-1.5">
+              <span></span>
+              <button class="key-btn w-11 h-11 text-sm" data-key="w" title="Tilt up (W)">W</button>
+              <span></span>
+              <button class="key-btn w-11 h-11 text-sm" data-key="a" title="Rotate left (A)">A</button>
+              <button class="key-btn w-11 h-11 text-sm" data-key="s" title="Tilt down (S)">S</button>
+              <button class="key-btn w-11 h-11 text-sm" data-key="d" title="Rotate right (D)">D</button>
+            </div>
+            <span class="mono text-[9px] text-[#44445a] mt-1">rotate / tilt</span>
+          </div>
+          <!-- QE cluster -->
+          <div class="flex flex-col items-center gap-1">
+            <div class="flex flex-col gap-1.5">
+              <button class="key-btn w-11 h-11 text-sm" data-key="q" title="Zoom in (Q)">Q</button>
+              <button class="key-btn w-11 h-11 text-sm" data-key="e" title="Zoom out (E)">E</button>
+            </div>
+            <span class="mono text-[9px] text-[#44445a] mt-1">zoom in / out</span>
+          </div>
+        </div>
+        <p class="mono text-[9px] text-[#44445a] text-center -mt-2">keyboard keys also work — hold to repeat</p>
+
+        <!-- Sliders -->
+        <div class="flex flex-col gap-4">
+
+          <!-- Horizontal Rotation -->
+          <div>
+            <label class="flex justify-between mono text-[11px] text-[#6b6b80] mb-1.5">
+              <span>↔ Horizontal Rotation</span>
+              <span id="rot-val" class="text-[#f5a623] font-bold">0°</span>
+            </label>
+            <input type="range" id="sl-rot" min="-90" max="90" step="1" value="0">
+            <div class="flex justify-between mono text-[9px] text-[#44445a] mt-0.5">
+              <span>-90° left</span><span>0° front</span><span>+90° right</span>
+            </div>
+          </div>
+
+          <!-- Vertical Tilt -->
+          <div>
+            <label class="flex justify-between mono text-[11px] text-[#6b6b80] mb-1.5">
+              <span>↕ Vertical Tilt</span>
+              <span id="tilt-val" class="text-[#f5a623] font-bold">0°</span>
+            </label>
+            <input type="range" id="sl-tilt" min="-45" max="45" step="1" value="0">
+            <div class="flex justify-between mono text-[9px] text-[#44445a] mt-0.5">
+              <span>-45° below</span><span>0° eye level</span><span>+45° above</span>
+            </div>
+          </div>
+
+          <!-- Zoom -->
+          <div>
+            <label class="flex justify-between mono text-[11px] text-[#6b6b80] mb-1.5">
+              <span>⊙ Zoom</span>
+              <span id="zoom-val" class="text-[#f5a623] font-bold">5</span>
+            </label>
+            <input type="range" id="sl-zoom" min="0" max="20" step="0.5" value="5">
+            <div class="flex justify-between mono text-[9px] text-[#44445a] mt-0.5">
+              <span>0 wide</span><span>10 medium</span><span>20 extreme close</span>
+            </div>
+          </div>
+
+          <!-- Pan Left / Right -->
+          <div>
+            <label class="flex justify-between mono text-[11px] text-[#6b6b80] mb-1.5">
+              <span>⇄ Pan Left / Right</span>
+              <span id="panx-val" class="text-[#f5a623] font-bold">0</span>
+            </label>
+            <input type="range" id="sl-panx" min="-50" max="50" step="1" value="0">
+            <div class="flex justify-between mono text-[9px] text-[#44445a] mt-0.5">
+              <span>-50 left</span><span>0 centered</span><span>+50 right</span>
+            </div>
+          </div>
+
+          <!-- Pan Up / Down -->
+          <div>
+            <label class="flex justify-between mono text-[11px] text-[#6b6b80] mb-1.5">
+              <span>⇅ Pan Up / Down</span>
+              <span id="pany-val" class="text-[#f5a623] font-bold">0</span>
+            </label>
+            <input type="range" id="sl-pany" min="-50" max="50" step="1" value="0">
+            <div class="flex justify-between mono text-[9px] text-[#44445a] mt-0.5">
+              <span>-50 down</span><span>0 centered</span><span>+50 up</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /top row -->
+
+  <!-- ════ MIDDLE ROW: Optics / Lens + Anchors / Lock side by side ════ -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+    <!-- Optics / Lens + Orbit Pivot -->
+    <section class="bg-[#16161c] border border-[#2e2e38] rounded-xl overflow-hidden">
+      <div class="mono text-[10px] uppercase tracking-widest text-[#6b6b80] px-4 py-2.5 border-b border-[#2e2e38] flex items-center">
+        🔭 Optics & Orbit
+        <span class="ml-auto normal-case tracking-normal opacity-50 text-[10px]">lens look applied as a 2nd pass</span>
+      </div>
+      <div class="px-4 py-3 flex flex-col gap-3">
+        <!-- Optics: tight inline row -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="mono text-[9px] text-[#6b6b80] block mb-1">Focal</label>
+            <select id="opt-focal" class="optic-select" style="padding:6px 8px;font-size:11px">
+              <option value="" selected>none</option>
+              <option value="16mm">16mm</option>
+              <option value="24mm">24mm</option>
+              <option value="35mm">35mm</option>
+              <option value="50mm">50mm</option>
+              <option value="85mm">85mm</option>
+              <option value="105mm">105mm</option>
+              <option value="135mm">135mm</option>
+            </select>
+          </div>
+          <div>
+            <label class="mono text-[9px] text-[#6b6b80] block mb-1">Aperture</label>
+            <select id="opt-aperture" class="optic-select" style="padding:6px 8px;font-size:11px">
+              <option value="" selected>none</option>
+              <option value="f/1.2">f/1.2</option>
+              <option value="f/1.4">f/1.4</option>
+              <option value="f/2">f/2</option>
+              <option value="f/2.8">f/2.8</option>
+              <option value="f/4">f/4</option>
+              <option value="f/8">f/8</option>
+              <option value="f/16">f/16</option>
+            </select>
+          </div>
+          <div>
+            <label class="mono text-[9px] text-[#6b6b80] block mb-1">Look</label>
+            <select id="opt-look" class="optic-select" style="padding:6px 8px;font-size:11px">
+              <option value="" selected>natural</option>
+              <option value="portra">Portra</option>
+              <option value="cinestill">CineStill</option>
+              <option value="teal-orange">Teal/Orange</option>
+              <option value="noir">Noir</option>
+              <option value="bleach">Bleach</option>
+              <option value="vintage">Vintage</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Step 2 optics prompt — applied AFTER the camera move generation -->
+        <div class="rounded-lg border border-[#2e2e38] bg-[#101014] p-3 flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <span class="mono text-[9px] uppercase tracking-widest text-[#f5a623]">Step 2 · Optics Prompt</span>
+            <span class="mono text-[8px] text-[#6b6b80] bg-[#222228] px-1.5 py-0.5 rounded-full">2ND PASS</span>
+          </div>
+          <p class="text-[10px] text-[#6b6b80] leading-relaxed">
+            Generate your camera angle first using the main prompt. <strong class="text-[#9a9ab0]">After</strong> the angle shot is done, paste <em>this</em> prompt onto that result to apply the lens & film look — Grok handles styling best as a separate step.
+          </p>
+          <textarea id="optics-prompt" readonly rows="3"
+            class="w-full bg-[#16161c] border border-[#2e2e38] rounded-md p-2 mono text-[10px] text-[#c8c8d4] leading-relaxed resize-none focus:outline-none focus:border-[#f5a623]"
+            placeholder="Set Focal, Aperture, or Look above to build the 2nd-pass styling prompt…"></textarea>
+          <button id="copy-optics-btn"
+            class="self-end mono text-[10px] px-3 py-1.5 rounded-md border border-[#2e2e38] bg-[#1b1b21] text-[#9a9ab0] hover:border-[#f5a623] hover:text-[#f5a623] transition disabled:opacity-40 disabled:cursor-not-allowed"
+            disabled>📋 Copy Step 2</button>
+        </div>
+
+        <!-- Orbit pivot: three buttons -->
+        <div>
+          <label class="mono text-[9px] text-[#6b6b80] block mb-1.5">⟳ Orbit Pivot <span class="opacity-50">— what the camera swings around</span></label>
+          <div class="grid grid-cols-3 gap-2">
+            <button class="pivot-btn" data-pivot="near">Near shoulder</button>
+            <button class="pivot-btn on" data-pivot="center">Table center</button>
+            <button class="pivot-btn" data-pivot="far">Far subject</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Anchors / Lock -->
+    <section class="bg-[#16161c] border border-[#2e2e38] rounded-xl overflow-hidden">
+      <div class="mono text-[10px] uppercase tracking-widest text-[#6b6b80] px-4 py-2.5 border-b border-[#2e2e38] flex items-center">
+        🔒 Anchors / Lock
+        <span class="ml-auto normal-case tracking-normal opacity-50 text-[10px]">pin what must NOT change</span>
+      </div>
+      <div class="p-4 flex flex-col gap-3">
+        <div id="anchor-chips" class="grid grid-cols-2 gap-2">
+          <!-- chips injected by JS -->
+        </div>
+        <div>
+          <label class="mono text-[10px] text-[#6b6b80] block mb-1.5">Custom anchors (specific items to keep identical)</label>
+          <input id="anchor-custom" type="text"
+            placeholder="e.g. the pewter mug, the tattoo under his left eye, bottles on the shelf"
+            class="optic-select" style="font-size:11px">
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /middle row -->
+
+  <!-- ════ BOTTOM ROW: Presets + Generated Prompt side by side ════ -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+    <!-- Preset Library -->
+    <section class="bg-[#16161c] border border-[#2e2e38] rounded-xl overflow-hidden">
+      <div class="mono text-[10px] uppercase tracking-widest text-[#6b6b80] px-4 py-2.5 border-b border-[#2e2e38] flex items-center">
+        🎞 Preset Library
+        <span id="active-preset-label" class="ml-auto mono text-[10px] text-[#f5a623]"></span>
+      </div>
+      <div id="preset-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 p-3">
+        <!-- preset cards injected by JS -->
+      </div>
+    </section>
+
+    <!-- Generated Prompt -->
+    <section class="bg-[#16161c] border border-[#2e2e38] rounded-xl overflow-hidden flex-1 flex flex-col">
+      <div class="mono text-[10px] uppercase tracking-widest text-[#6b6b80] px-4 py-2.5 border-b border-[#2e2e38] flex items-center gap-2">
+        ✏️ Generated Prompt
+        <span class="opacity-50 normal-case tracking-normal">(editable — paste into grok.com/imagine)</span>
+        <span id="mode-indicator" class="ml-auto mono text-[10px] px-2 py-0.5 rounded-full bg-[#222228] border border-[#2e2e38] text-[#6b6b80]">STILL</span>
+      </div>
+      <div class="p-4 flex flex-col gap-3 flex-1">
+        <textarea id="prompt-output"
+          class="mono w-full flex-1 min-h-[220px] bg-[#1b1b21] border border-[#2e2e38] rounded-lg text-[12px] leading-relaxed p-3.5 resize-y outline-none focus:border-[#f5a623] transition-colors text-[#e8e8f0]"
+          placeholder="Adjust camera controls or pick a preset — your prompt builds here automatically…"></textarea>
+
+        <div class="flex gap-3">
+          <button id="btn-copy"
+            class="flex-1 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-br from-[#f5a623] to-[#e8621a] shadow-[0_4px_18px_rgba(245,166,35,.25)] hover:shadow-[0_6px_26px_rgba(245,166,35,.4)] hover:-translate-y-px active:translate-y-0 transition-all">
+            📋 Copy Prompt — paste into grok.com/imagine
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /bottom row -->
+</main>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-6 left-1/2 mono text-[11px] px-4 py-2.5 rounded-lg z-50 bg-[#0f2a1e] border border-[#00e5a044] text-[#00e5a0]"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   Grok Imagine Camera Tester
+   Builds camera-control prompts for grok.com/imagine using the
+   Prompt Manager PRO consistency-first prompt structure.
+   ════════════════════════════════════════════════════════════════════════ */
+
+// ── State ───────────────────────────────────────────────────────────────
+const S = {
+  rot:  0,     // -90 … +90  horizontal rotation
+  tilt: 0,     // -45 … +45  vertical tilt
+  zoom: 5,     // 0 … 20
+  panX: 0,     // -50 … +50  camera pan left/right
+  panY: 0,     // -50 … +50  camera pan up/down
+  focalX: 50,  // zoom focal point, % of frame (click image to set)
+  focalY: 40,
+  mode: 'still',        // 'still' | 'video'
+  preset: null,         // active preset object or null
+  hasImage: false,
+  // Optics (default OFF — bare prompt is the proven winner; add optics as a 2nd-pass step)
+  focal: '',
+  aperture: '',
+  look: '',
+  // Anchors (lock toggles)
+  anchors: {},          // id → bool
+  anchorCustom: '',
+  // Orbit pivot
+  pivot: 'center',      // 'near' | 'center' | 'far'
+};
+
+const $ = id => document.getElementById(id);
+
+// ── Preset Library ──────────────────────────────────────────────────────
+// Each preset: name, icon, optional slider values, and a camera phrase.
+// 'lockSliders:false' presets blend their phrase with current slider language.
+const PRESETS = [
+  { name: 'Front Straight-On',      icon: '👁',  rot: 0,   tilt: 0,   zoom: 8,
+    phrase: 'create a straight-on front view of the subject at eye level' },
+  { name: 'Three-Quarter Hero',     icon: '🦸',  rot: 35,  tilt: -8,  zoom: 9,
+    phrase: 'create a three-quarter hero angle shot of the subject, viewed slightly from below' },
+  { name: 'Profile Side',           icon: '◐',   rot: 90,  tilt: 0,   zoom: 9,
+    phrase: 'create a side profile shot of the subject' },
+  { name: 'OTS · for character on LEFT',  icon: '⬅️', rot: -38, keepTiltZoom: true,
+    phrase: 'create an over the shoulder shot for the character on the left' },
+  { name: 'OTS · for character on RIGHT', icon: '➡️', rot: 38,  keepTiltZoom: true,
+    phrase: 'create an over the shoulder shot for the character on the right' },
+  { name: "Low Angle / Worm's Eye", icon: '🐛',  rot: 0,   tilt: -40, zoom: 7,
+    phrase: "create a low worm's-eye angle shot looking up at the subject" },
+  { name: "High Angle / Bird's Eye",icon: '🦅',  rot: 0,   tilt: 42,  zoom: 5,
+    phrase: "create a high bird's-eye angle shot looking down at the subject" },
+  { name: 'Dutch Tilt',             icon: '📐',  rot: 15,  tilt: 0,   zoom: 9,
+    phrase: 'create a dutch tilt shot of the subject, camera rolled at a diagonal angle' },
+  { name: 'Orbit 30° Right',        icon: '🔄',  rot: 30,  tilt: 0,   zoom: 8,
+    phrase: 'create a shot of the subject from about 30 degrees to the right' },
+  { name: 'Orbit 60° Right',        icon: '🔃',  rot: 60,  tilt: 0,   zoom: 8,
+    phrase: 'create a shot of the subject from about 60 degrees to the right' },
+  { name: 'Dolly Forward',          icon: '🛒',  zoom: 13, keepAngle: true,
+    phrase: 'create a closer shot of the subject from the same angle, camera moved forward' },
+  { name: 'Dolly Zoom',             icon: '🌀',  zoom: 12, keepAngle: true,
+    phrase: 'create a dolly-zoom (vertigo) effect shot of the subject, background stretching while the subject stays the same size' },
+  { name: 'Medium Wide Shot',       icon: '🖼',  zoom: 4,  keepAngle: true,
+    phrase: 'create a medium-wide shot of the subject from the same angle, showing them head to toe' },
+  { name: 'Extreme Close-Up',       icon: '🔬',  zoom: 19, keepAngle: true,
+    phrase: 'create an extreme close-up of the subject\'s face from the same angle' },
+  { name: 'Slightly Above',         icon: '↗',   rot: 0,   tilt: 15,  zoom: 9,
+    phrase: 'create a shot of the subject from slightly above eye level, looking gently down' },
+  { name: 'Dynamic 360° Orbit',     icon: '💫',  rot: 0,   tilt: 0,   zoom: 8,  video: true,
+    phrase: 'create a 360-degree orbit around the subject, the camera circling smoothly all the way around' },
+  // ── Bonus presets ──
+  { name: 'Hero Low Three-Quarter', icon: '⚔️',  rot: -30, tilt: -25, zoom: 10,
+    phrase: 'create a heroic low three-quarter shot of the subject from the left, looking up' },
+  { name: 'Cinematic Tracking Shot',icon: '🎬',  rot: -20, tilt: 0,   zoom: 7,  video: true,
+    phrase: 'create a cinematic tracking shot gliding alongside the subject' },
+  { name: 'Intimate Close Orbit',   icon: '💞',  rot: 20,  tilt: 3,   zoom: 15, video: true,
+    phrase: 'create a slow intimate close orbit around the subject\'s face and shoulders' },
+];
+
+// ── Slider → natural language helpers ──────────────────────────────────
+function rotPhrase(r) {
+  const a = Math.abs(r);
+  const dir = r > 0 ? 'right' : 'left';
+  if (a === 0)  return 'directly facing the subject';
+  if (a <= 15)  return `rotated slightly (${a}°) to the ${dir}`;
+  if (a <= 40)  return `rotated ${a}° to the ${dir}, a gentle quarter-turn`;
+  if (a <= 70)  return `rotated ${a}° to the ${dir}, strong three-quarter angle`;
+  return `rotated ${a}° to the ${dir}, nearly full side profile`;
+}
+function tiltPhrase(t) {
+  const a = Math.abs(t);
+  if (a === 0)  return 'at eye level';
+  if (t > 0) {
+    if (a <= 15) return `slightly above eye level (${a}°), looking gently down`;
+    if (a <= 30) return `elevated ${a}° above the subject, looking down`;
+    return `high angle ${a}° above, looking steeply down`;
+  } else {
+    if (a <= 15) return `slightly below eye level (${a}°), looking gently up`;
+    if (a <= 30) return `low angle ${a}° below, looking up at the subject`;
+    return `very low angle ${a}° below, looking steeply up — imposing perspective`;
+  }
+}
+function zoomPhrase(z) {
+  if (z <= 3)   return 'wide shot, full scene visible with environmental context';
+  if (z <= 7)   return 'medium-wide framing, subject shown head to toe';
+  if (z <= 11)  return 'medium shot framed from the waist up';
+  if (z <= 15)  return 'close-up on the face and shoulders';
+  if (z <= 18)  return 'tight close-up filling the frame with the face';
+  return 'extreme macro close-up, face filling the entire frame, eyes in sharp focus';
+}
+function panPhrase(x, y) {
+  const parts = [];
+  const ax = Math.abs(x), ay = Math.abs(y);
+  if (ax > 0) {
+    const dir = x > 0 ? 'right' : 'left';
+    if (ax <= 15)      parts.push(`camera panned slightly ${dir}`);
+    else if (ax <= 35) parts.push(`camera panned ${dir}, subject offset toward the ${x > 0 ? 'left' : 'right'} of frame`);
+    else               parts.push(`camera panned strongly ${dir}, subject near the ${x > 0 ? 'left' : 'right'} edge of frame`);
+  }
+  if (ay > 0) {
+    const dir = y > 0 ? 'up' : 'down';
+    if (ay <= 15)      parts.push(`camera panned slightly ${dir}ward`);
+    else if (ay <= 35) parts.push(`camera panned ${dir}ward, ${y > 0 ? 'more headroom above the subject' : 'subject framed higher with ground visible below'}`);
+    else               parts.push(`camera panned strongly ${dir}ward, subject near the ${y > 0 ? 'bottom' : 'top'} of frame`);
+  }
+  return parts.join(', ');
+}
+
+// ── Optics language ─────────────────────────────────────────────────────
+const FOCAL_LANG = {
+  '16mm':  'shot on a 16mm ultra-wide lens, expansive sweeping perspective with pronounced edge distortion',
+  '24mm':  'shot on a 24mm wide-angle lens, broad environmental perspective with mild edge stretch',
+  '35mm':  'shot on a 35mm lens, natural reportage perspective',
+  '50mm':  'shot on a 50mm lens, natural human-eye perspective with no distortion',
+  '85mm':  'shot on an 85mm portrait lens, compressed flattering perspective with subject separation',
+  '105mm': 'shot on a 105mm telephoto lens, strong compression isolating the subject',
+  '135mm': 'shot on a 135mm telephoto lens, heavy compression and tight subject isolation',
+};
+const APERTURE_LANG = {
+  'f/1.2': 'wide-open f/1.2 aperture, ultra-shallow depth of field, dreamy creamy bokeh, subject crisply isolated',
+  'f/1.4': 'f/1.4 aperture, shallow depth of field, soft background bokeh, subject isolated',
+  'f/2':   'f/2 aperture, shallow depth of field with gentle background blur',
+  'f/2.8': 'f/2.8 aperture, moderately shallow depth of field',
+  'f/4':   'f/4 aperture, balanced depth of field',
+  'f/8':   'f/8 aperture, deep focus, most of the scene sharp',
+  'f/16':  'f/16 aperture, deep focus, everything sharp front to back',
+};
+const LOOK_LANG = {
+  'portra':      'Kodak Portra film aesthetic, soft natural skin tones, gentle warm color',
+  'cinestill':   'CineStill 800T look, tungsten-balanced, glowing highlight halation, cinematic night palette',
+  'teal-orange': 'cinematic teal-and-orange color grade, warm skin against cool shadows',
+  'noir':        'high-contrast black-and-white noir, dramatic chiaroscuro lighting',
+  'bleach':      'bleach-bypass look, desaturated colors, crushed contrast, gritty texture',
+  'vintage':     'vintage film stock, faded colors, subtle grain, nostalgic warmth',
+};
+function opticsPhrase() {
+  const parts = [];
+  if (S.focal && FOCAL_LANG[S.focal])         parts.push(FOCAL_LANG[S.focal]);
+  if (S.aperture && APERTURE_LANG[S.aperture]) parts.push(APERTURE_LANG[S.aperture]);
+  if (S.look && LOOK_LANG[S.look])             parts.push(LOOK_LANG[S.look]);
+  return parts.join(', ');
+}
+
+// ── Anchors / Lock ──────────────────────────────────────────────────────
+const ANCHORS = [
+  { id: 'positions', icon: '🧍', label: 'Subject positions',
+    text: 'every person stays in their exact same position, seat, and pose — nobody moves, slides, or repositions' },
+  { id: 'faces',     icon: '😐', label: 'Faces & marks',
+    text: 'all facial features, expressions, tattoos, scars, and skin marks remain exactly identical' },
+  { id: 'wardrobe',  icon: '🧥', label: 'Wardrobe',
+    text: 'all clothing, armor, gloves, and accessories stay exactly the same in every detail' },
+  { id: 'props',     icon: '🍺', label: 'Props & objects',
+    text: 'all props and objects keep their exact same positions, shapes, and details' },
+  { id: 'background',icon: '🏛', label: 'Background & set',
+    text: 'the background, set, furniture, and environment stay completely fixed and unchanged' },
+  { id: 'lighting',  icon: '💡', label: 'Lighting',
+    text: 'the lighting direction, color, shadows, and highlights remain consistent with the original' },
+];
+function anchorPhrase() {
+  const locked = ANCHORS.filter(a => S.anchors[a.id]).map(a => a.text);
+  if (S.anchorCustom.trim()) {
+    locked.push(`these specific elements remain pixel-identical and unmoved: ${S.anchorCustom.trim()}`);
+  }
+  return locked;
+}
+
+// ── Orbit pivot language ────────────────────────────────────────────────
+const PIVOT_LANG = {
+  near:   'the camera orbits around the near foreground person, keeping them as the pivot anchor of the composition',
+  center: 'the camera orbits around the center of the table, keeping the overall scene balanced',
+  far:    'the camera orbits around the far subject across the table, keeping them centered in the frame',
+};
+function pivotPhrase() {
+  // Only meaningful when there's rotation
+  if (S.rot === 0) return '';
+  return PIVOT_LANG[S.pivot] || '';
+}
+
+
+function buildCameraDescription() {
+  let sliderLang = `${rotPhrase(S.rot)}, ${tiltPhrase(S.tilt)}, ${zoomPhrase(S.zoom)}`;
+  const pan = panPhrase(S.panX, S.panY);
+  if (pan) sliderLang += `, ${pan}`;
+  const pivot = pivotPhrase();
+  if (pivot) sliderLang += `, ${pivot}`;
+  if (S.preset) {
+    // Preset phrase leads; slider language follows as precise modifiers
+    return `${S.preset.phrase}. Camera position detail: ${sliderLang}`;
+  }
+  return sliderLang.charAt(0).toUpperCase() + sliderLang.slice(1);
+}
+
+function buildPrompt() {
+  const anchors = anchorPhrase();
+
+  // Lead line: preset phrase if active, else build a simple sentence from sliders
+  let lead;
+  let isOTS = false;
+  if (S.preset) {
+    lead = S.preset.phrase;
+    isOTS = !!S.preset.keepTiltZoom;
+    // If the user has tweaked sliders away from a non-OTS preset, add a light modifier.
+    // OTS presets stay verbatim — the bare proven phrasing works best untouched.
+    if (!isOTS && presetTweaked()) {
+      lead += `, ${sliderModifier()}`;
+    }
+  } else {
+    lead = `create ${sliderSentence()}`;
+  }
+  // Capitalize first letter
+  lead = lead.charAt(0).toUpperCase() + lead.slice(1);
+  if (!/[.!?]$/.test(lead)) lead += '.';
+
+  let p = lead;
+
+  // Short consistency nudge for NON-OTS shots — keeps subjects from turning to
+  // face camera or re-staging. OTS stays bare (the verbose clause broke it; this
+  // short positive form is what tested well by hand: "everything stays the same").
+  if (!isOTS) {
+    p += ` Everything else in the scene stays exactly the same.`;
+  }
+
+  // Named anchors only if the user explicitly toggled/typed them
+  if (anchors.length) {
+    p += ` Keep these identical: ${anchors.join('; ')}.`;
+  }
+
+  // NOTE: optics are intentionally NOT included here. Grok works best in steps —
+  // the camera move (this prompt) is step 1; optics/look are applied as a separate
+  // second pass (see buildOpticsPrompt) on the resulting image.
+
+  if (S.mode === 'video') {
+    p += ` Smooth camera motion, 8-second clip, cinematic movement.`;
+  }
+  return p;
+}
+
+// ── Step 2: optics / look prompt, applied AFTER the camera move lands ────────
+function buildOpticsPrompt() {
+  const optics = opticsPhrase();
+  if (!optics) return '';
+  return `Keep everything in the image exactly the same — same composition, same camera angle, same subjects and positions. Only re-grade the optical look: ${optics}.`;
+}
+
+// Has the user moved sliders away from the active preset's defaults?
+function presetTweaked() {
+  if (!S.preset) return false;
+  const p = S.preset;
+  if (p.rot  !== undefined && S.rot  !== p.rot)  return true;
+  if (p.tilt !== undefined && S.tilt !== p.tilt) return true;
+  if (p.zoom !== undefined && S.zoom !== p.zoom) return true;
+  if (S.panX !== 0 || S.panY !== 0) return true;
+  return false;
+}
+
+// Map a zoom value (0–20) to a conversational shot-size word
+function zoomWord(z) {
+  if (z <= 2)  return 'wide shot';
+  if (z <= 6)  return 'medium-wide shot';
+  if (z <= 10) return 'medium shot';
+  if (z <= 13) return 'medium close-up';
+  if (z <= 16) return 'close-up';
+  return 'extreme close-up';
+}
+
+// Short modifier appended to a tweaked preset phrase
+function sliderModifier() {
+  const bits = [];
+  if (S.rot !== 0) {
+    const a = Math.abs(S.rot), dir = S.rot > 0 ? 'right' : 'left';
+    bits.push(`angled about ${a}° to the ${dir}`);
+  }
+  if (S.tilt !== 0) {
+    const a = Math.abs(S.tilt);
+    bits.push(S.tilt > 0 ? `${a}° above eye level` : `${a}° below eye level`);
+  }
+  // Distance / zoom — reflect the shot size whenever it differs from the preset default
+  if (S.preset && S.preset.zoom !== undefined && S.zoom !== S.preset.zoom) {
+    bits.push(zoomWord(S.zoom));
+  } else if (!S.preset) {
+    bits.push(zoomWord(S.zoom));
+  }
+  if (S.panX !== 0) bits.push(S.panX > 0 ? 'framed toward the right' : 'framed toward the left');
+  if (S.panY !== 0) bits.push(S.panY > 0 ? 'framed higher' : 'framed lower');
+  return bits.join(', ') || 'adjusted framing';
+}
+
+// Simple conversational sentence from raw slider values (when no preset active)
+function sliderSentence() {
+  const bits = [];
+  // Distance
+  if (S.zoom <= 3)        bits.push('a wide shot');
+  else if (S.zoom <= 7)   bits.push('a medium-wide shot');
+  else if (S.zoom <= 11)  bits.push('a medium shot');
+  else if (S.zoom <= 15)  bits.push('a close-up');
+  else                    bits.push('an extreme close-up');
+  bits.push('of the subject');
+  // Rotation
+  if (S.rot !== 0) {
+    const a = Math.abs(S.rot), dir = S.rot > 0 ? 'right' : 'left';
+    if (a >= 75)      bits.push(`from the ${dir} side in profile`);
+    else if (a >= 30) bits.push(`from about ${a} degrees to the ${dir}`);
+    else              bits.push(`turned slightly to the ${dir}`);
+  }
+  // Tilt
+  if (S.tilt !== 0) {
+    const a = Math.abs(S.tilt);
+    if (S.tilt > 0) bits.push(a >= 30 ? 'looking down from a high angle' : 'from slightly above');
+    else            bits.push(a >= 30 ? 'looking up from a low angle' : 'from slightly below');
+  }
+  // Pan (reframe)
+  if (S.panX !== 0) bits.push(S.panX > 0 ? 'framed toward the right' : 'framed toward the left');
+  if (S.panY !== 0) bits.push(S.panY > 0 ? 'framed higher' : 'framed lower');
+  return bits.join(' ');
+}
+
+function refreshPrompt() {
+  $('prompt-output').value = buildPrompt();
+  refreshOpticsPrompt();
+}
+
+function refreshOpticsPrompt() {
+  const box = $('optics-prompt');
+  const btn = $('copy-optics-btn');
+  if (!box) return;
+  const txt = buildOpticsPrompt();
+  box.value = txt;
+  if (btn) btn.disabled = !txt;
+}
+
+// ── Live 3D preview transform ───────────────────────────────────────────
+// The reference image tilts/rotates/zooms in real time with the controls,
+// simulating the requested camera position via CSS 3D perspective.
+function updatePreviewTransform() {
+  const img = $('ref-preview');
+  if (!S.hasImage) return;
+
+  // Horizontal rotation → rotateY. For OTS "character on the RIGHT" (rot>0),
+  // the camera sits behind the right person, so the RIGHT side of the image
+  // should dominate the foreground — negate so the named side comes forward.
+  const rotY = -S.rot * 0.85;            // -90..90 → ∓76.5deg
+
+  // Vertical tilt → rotateX. Camera ABOVE looking down means we see the
+  // image plane from above: its top leans toward the viewer.
+  const rotX = -S.tilt * 0.75;           // -45..45 → ∓33.75deg
+
+  // Zoom → EXPONENTIAL scale so extreme close-up genuinely fills the frame
+  // like Grok's output: z=0 → 0.8× (wide), z=10 → ~2.1×, z=20 → ~5.6×
+  const scale = 0.8 * Math.pow(7, S.zoom / 20);
+
+  // Pan → translate. Camera pans RIGHT → subject shifts LEFT in frame.
+  const txPan = -S.panX * 0.55;
+  const tyPan =  S.panY * 0.55;
+
+  // Zoom dives into the focal point; rotation swings around the orbit pivot.
+  // Pivot maps to a horizontal origin: near=foreground side, far=opposite side.
+  let pivotX = S.focalX;
+  if (S.rot !== 0) {
+    // When rotating, pivot around the chosen anchor region
+    if (S.pivot === 'near')      pivotX = S.rot < 0 ? 25 : 75;  // foreground side
+    else if (S.pivot === 'far')  pivotX = S.rot < 0 ? 75 : 25;  // opposite side
+    else                          pivotX = 50;                    // table center
+  }
+  img.style.transformOrigin = `${pivotX}% ${S.focalY}%`;
+  img.style.transform =
+    `perspective(700px) rotateY(${rotY}deg) rotateX(${rotX}deg) scale(${scale}) translate(${txPan}%, ${tyPan}%)`;
+}
+
+// ── Slider wiring ───────────────────────────────────────────────────────
+function syncSliderDisplays() {
+  $('rot-val').textContent  = S.rot  + '°';
+  $('tilt-val').textContent = S.tilt + '°';
+  $('zoom-val').textContent = S.zoom;
+  $('panx-val').textContent = S.panX;
+  $('pany-val').textContent = S.panY;
+  $('sl-rot').value  = S.rot;
+  $('sl-tilt').value = S.tilt;
+  $('sl-zoom').value = S.zoom;
+  $('sl-panx').value = S.panX;
+  $('sl-pany').value = S.panY;
+}
+
+// Manual tweaks MERGE with the active preset — the preset phrase stays in the
+// prompt while the slider detail updates, giving endless variations.
+function markTweaked() {
+  if (S.preset) $('active-preset-label').textContent = S.preset.name + ' · tweaked';
+}
+
+$('sl-rot').addEventListener('input', e => {
+  S.rot = +e.target.value;
+  markTweaked(); syncSliderDisplays(); refreshPrompt(); updatePreviewTransform();
+});
+$('sl-tilt').addEventListener('input', e => {
+  S.tilt = +e.target.value;
+  markTweaked(); syncSliderDisplays(); refreshPrompt(); updatePreviewTransform();
+});
+$('sl-zoom').addEventListener('input', e => {
+  S.zoom = +e.target.value;
+  markTweaked(); syncSliderDisplays(); refreshPrompt(); updatePreviewTransform();
+});
+$('sl-panx').addEventListener('input', e => {
+  S.panX = +e.target.value;
+  markTweaked(); syncSliderDisplays(); refreshPrompt(); updatePreviewTransform();
+});
+$('sl-pany').addEventListener('input', e => {
+  S.panY = +e.target.value;
+  markTweaked(); syncSliderDisplays(); refreshPrompt(); updatePreviewTransform();
+});
+
+// ── WASD / QE controls ──────────────────────────────────────────────────
+// W/S tilt, A/D rotate, Q/E zoom. Buttons + physical keyboard, hold-to-repeat.
+const KEY_ACTIONS = {
+  w: () => { S.tilt = Math.min(45,  S.tilt + 2); },
+  s: () => { S.tilt = Math.max(-45, S.tilt - 2); },
+  a: () => { S.rot  = Math.max(-90, S.rot  - 3); },
+  d: () => { S.rot  = Math.min(90,  S.rot  + 3); },
+  q: () => { S.zoom = Math.min(20,  +(S.zoom + 0.5).toFixed(1)); },
+  e: () => { S.zoom = Math.max(0,   +(S.zoom - 0.5).toFixed(1)); },
+};
+
+function applyKey(k) {
+  if (!KEY_ACTIONS[k]) return;
+  KEY_ACTIONS[k]();
+  markTweaked();
+  syncSliderDisplays();
+  refreshPrompt();
+  updatePreviewTransform();
+}
+
+// On-screen buttons with hold-to-repeat
+document.querySelectorAll('.key-btn').forEach(btn => {
+  const k = btn.dataset.key;
+  let repeatTimer = null, repeatInterval = null;
+
+  const start = e => {
+    e.preventDefault();
+    btn.classList.add('pressed');
+    applyKey(k);
+    repeatTimer = setTimeout(() => {
+      repeatInterval = setInterval(() => applyKey(k), 70);
+    }, 350);
+  };
+  const stop = () => {
+    btn.classList.remove('pressed');
+    clearTimeout(repeatTimer); clearInterval(repeatInterval);
+  };
+
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('touchstart', start, { passive: false });
+  ['mouseup','mouseleave','touchend','touchcancel'].forEach(ev => btn.addEventListener(ev, stop));
+});
+
+// Physical keyboard (ignore when typing in the textarea)
+const heldKeys = new Set();
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (KEY_ACTIONS[k] && !heldKeys.has(k)) {
+    heldKeys.add(k);
+    applyKey(k);
+    e.preventDefault();
+    const btn = document.querySelector(`.key-btn[data-key="${k}"]`);
+    if (btn) btn.classList.add('pressed');
+  }
+});
+window.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  heldKeys.delete(k);
+  const btn = document.querySelector(`.key-btn[data-key="${k}"]`);
+  if (btn) btn.classList.remove('pressed');
+});
+// Smooth repeat for held physical keys
+setInterval(() => { heldKeys.forEach(k => applyKey(k)); }, 90);
+
+// ── Preset grid ─────────────────────────────────────────────────────────
+function clearPresetHighlight() {
+  document.querySelectorAll('.preset-card').forEach(c => c.classList.remove('active'));
+  $('active-preset-label').textContent = '';
+}
+
+function renderPresets() {
+  const grid = $('preset-grid');
+  PRESETS.forEach((p, i) => {
+    const card = document.createElement('button');
+    card.className = 'preset-card flex flex-col items-start gap-1 p-3 text-left';
+    card.innerHTML = `
+      <span class="text-lg leading-none">${p.icon}</span>
+      <span class="preset-name text-[11px] font-semibold leading-tight">${p.name}</span>
+      ${p.video ? '<span class="mono text-[8px] text-[#6b6b80] bg-[#222228] px-1.5 py-0.5 rounded-full mt-0.5">VIDEO ✦</span>' : ''}
+      ${p.keepAngle ? '<span class="mono text-[8px] text-[#f5a623aa] bg-[#222228] px-1.5 py-0.5 rounded-full mt-0.5">KEEPS ANGLE</span>' : ''}
+      ${p.keepTiltZoom ? '<span class="mono text-[8px] text-[#f5a623aa] bg-[#222228] px-1.5 py-0.5 rounded-full mt-0.5">SWING + FRAME</span>' : ''}
+    `;
+    card.title = p.phrase;
+    card.addEventListener('click', () => {
+      S.preset = p;
+      if (p.keepAngle) {
+        // Distance-only preset: change zoom, KEEP current angle and pans
+        if (p.zoom !== undefined) S.zoom = p.zoom;
+      } else if (p.keepTiltZoom) {
+        // OTS walk preset: set rotation only, PRESERVE tilt/zoom/pans for framing
+        if (p.rot !== undefined) S.rot = p.rot;
+      } else {
+        // Angle preset: snap camera position, pans reset to centered
+        if (p.rot  !== undefined) S.rot  = p.rot;
+        if (p.tilt !== undefined) S.tilt = p.tilt;
+        if (p.zoom !== undefined) S.zoom = p.zoom;
+        S.panX = 0; S.panY = 0;
+      }
+      // Auto-switch to video mode for motion presets
+      if (p.video && S.mode !== 'video') setMode('video');
+      clearPresetHighlight();
+      card.classList.add('active');
+      $('active-preset-label').textContent = p.name;
+      syncSliderDisplays();
+      refreshPrompt();
+      updatePreviewTransform();
+    });
+    grid.appendChild(card);
+  });
+}
+
+// ── Mode toggle ─────────────────────────────────────────────────────────
+function setMode(mode) {
+  S.mode = mode;
+  $('mode-still').classList.toggle('active', mode === 'still');
+  $('mode-video').classList.toggle('active', mode === 'video');
+  $('mode-still').classList.toggle('text-[#6b6b80]', mode !== 'still');
+  $('mode-video').classList.toggle('text-[#6b6b80]', mode !== 'video');
+  $('mode-indicator').textContent = mode.toUpperCase();
+  $('mode-indicator').classList.toggle('text-[#f5a623]', mode === 'video');
+  refreshPrompt();
+}
+$('mode-still').addEventListener('click', () => setMode('still'));
+$('mode-video').addEventListener('click', () => setMode('video'));
+
+// ── Upload handling ─────────────────────────────────────────────────────
+const uploadZone  = $('upload-zone');
+const uploadInput = $('upload-input');
+
+uploadZone.addEventListener('click', e => {
+  if (!S.hasImage) { uploadInput.click(); return; }
+  // Image loaded → click sets the zoom focal point (use Upload button to replace image)
+  const rect = uploadZone.getBoundingClientRect();
+  S.focalX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width)  * 100));
+  S.focalY = Math.max(0, Math.min(100, ((e.clientY - rect.top)  / rect.height) * 100));
+  const m = $('focal-marker');
+  m.style.left = S.focalX + '%';
+  m.style.top  = S.focalY + '%';
+  m.classList.remove('hidden');
+  updatePreviewTransform();
+  showToast('Zoom focus set — camera dives into this point 🎯');
+});
+$('btn-upload').addEventListener('click', e => { e.stopPropagation(); uploadInput.click(); });
+$('btn-clear').addEventListener('click', e => {
+  e.stopPropagation();
+  S.hasImage = false;
+  const img = $('ref-preview');
+  img.classList.add('hidden');
+  img.src = '';
+  img.style.transform = '';
+  uploadZone.classList.remove('has-image');
+  S.focalX = 50; S.focalY = 40;
+  $('focal-marker').classList.add('hidden');
+  $('up-icon').classList.remove('hidden');
+  $('up-text').classList.remove('hidden');
+  uploadInput.value = '';
+});
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadRefImage(f);
+});
+uploadInput.addEventListener('change', e => {
+  if (e.target.files[0]) loadRefImage(e.target.files[0]);
+});
+
+function loadRefImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = $('ref-preview');
+  img.onload = () => { URL.revokeObjectURL(url); updatePreviewTransform(); };
+  img.src = url;
+  img.classList.remove('hidden');
+  $('up-icon').classList.add('hidden');
+  $('up-text').classList.add('hidden');
+  uploadZone.classList.add('has-image');
+  S.hasImage = true;
+  S.focalX = 50; S.focalY = 40;
+  $('focal-marker').classList.add('hidden');
+  showToast('Image loaded ✓ — click your subject to set the zoom focus');
+}
+
+// ── Buttons ─────────────────────────────────────────────────────────────
+// (Prompt regenerates live on every control change — Copy is the only action needed)
+
+$('btn-copy').addEventListener('click', async () => {
+  refreshPrompt();
+  try {
+    await navigator.clipboard.writeText($('prompt-output').value);
+    showToast('Prompt copied to clipboard — paste into grok.com/imagine ✓');
+  } catch {
+    // Fallback for restricted clipboard contexts
+    $('prompt-output').select();
+    document.execCommand('copy');
+    showToast('Prompt copied ✓');
+  }
+});
+
+$('copy-optics-btn').addEventListener('click', async () => {
+  const txt = $('optics-prompt').value;
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('Step 2 optics prompt copied — apply it to your angle shot ✓');
+  } catch {
+    $('optics-prompt').select();
+    document.execCommand('copy');
+    showToast('Step 2 prompt copied ✓');
+  }
+});
+
+$('btn-reset').addEventListener('click', () => {
+  S.rot = 0; S.tilt = 0; S.zoom = 5; S.panX = 0; S.panY = 0; S.preset = null;
+  S.focalX = 50; S.focalY = 40;
+  $('focal-marker').classList.add('hidden');
+  clearPresetHighlight();
+  syncSliderDisplays();
+  refreshPrompt();
+  updatePreviewTransform();
+  showToast('Camera reset to defaults');
+});
+
+// ── Toast ───────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Optics dropdowns ────────────────────────────────────────────────────
+$('opt-focal').addEventListener('change', e => { S.focal = e.target.value; refreshPrompt(); });
+$('opt-aperture').addEventListener('change', e => { S.aperture = e.target.value; refreshPrompt(); });
+$('opt-look').addEventListener('change', e => { S.look = e.target.value; refreshPrompt(); });
+
+// ── Anchor chips ────────────────────────────────────────────────────────
+function renderAnchors() {
+  const wrap = $('anchor-chips');
+  ANCHORS.forEach(a => {
+    const chip = document.createElement('button');
+    chip.className = 'anchor-chip';
+    chip.dataset.id = a.id;
+    chip.innerHTML = `
+      <span class="chip-box">✓</span>
+      <span>${a.icon} ${a.label}</span>
+    `;
+    chip.addEventListener('click', () => {
+      S.anchors[a.id] = !S.anchors[a.id];
+      chip.classList.toggle('on', S.anchors[a.id]);
+      refreshPrompt();
+    });
+    wrap.appendChild(chip);
+  });
+}
+$('anchor-custom').addEventListener('input', e => { S.anchorCustom = e.target.value; refreshPrompt(); });
+
+// ── Orbit pivot buttons ─────────────────────────────────────────────────
+document.querySelectorAll('.pivot-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    S.pivot = btn.dataset.pivot;
+    document.querySelectorAll('.pivot-btn').forEach(b => b.classList.toggle('on', b === btn));
+    refreshPrompt();
+    updatePreviewTransform();
+  });
+});
+
+// ── Init ────────────────────────────────────────────────────────────────
+renderPresets();
+renderAnchors();
+syncSliderDisplays();
+refreshPrompt();
+</script>
+</body>
+</html>
